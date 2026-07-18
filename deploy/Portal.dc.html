@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Archivo+Black&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6EFE4;font-family:'Archivo',sans-serif;color:#3B0A0A}
+a{color:#3B0A0A;text-decoration:none}a:hover{color:#B4532A}
+input:focus{outline:2px solid #B4532A}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-portal.js"></script>
+</helmet>
+
+<!-- NAV -->
+<div data-screen-label="Nav portal" style="position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:14px 56px;background:rgba(246,239,228,.95);backdrop-filter:blur(8px);border-bottom:1px solid rgba(59,10,10,.15)">
+  <div style="display:flex;align-items:center;gap:20px">
+    <a href="Not a Croissant v2.dc.html"><img src="assets/logo.png" alt="Not a Croissant™" style="height:56px;display:block;margin:-8px 0"></a>
+    <a href="Not a Croissant v2.dc.html" style="font-size:13px;font-weight:600;color:rgba(59,10,10,.55)">← Volver a la web</a>
+  </div>
+  <sc-if value="{{ loggedIn }}" hint-placeholder-val="{{ true }}">
+    <div style="display:flex;align-items:center;gap:28px;font-size:14px;font-weight:600">
+      <span onClick="{{ goShop }}" style="cursor:pointer;color:{{ tabShopC }}">🥐 Tienda</span>
+      <span onClick="{{ goOrders }}" style="cursor:pointer;color:{{ tabOrdersC }}">📦 Mis pedidos</span>
+      <span onClick="{{ goAccount }}" style="cursor:pointer;color:{{ tabAccountC }}">👤 Cuenta</span>
+      <div onClick="{{ goCheckout }}" style="position:relative;display:flex;align-items:center;gap:8px;background:#3B0A0A;color:#F6EFE4;padding:11px 24px;border-radius:999px;cursor:pointer" style-hover="background:#B4532A">
+        🛍️ Carrito
+        <sc-if value="{{ hasCart }}" hint-placeholder-val="{{ false }}"><span style="background:#E0A374;color:#2E0808;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px">{{ cartCount }}</span></sc-if>
+      </div>
+    </div>
+  </sc-if>
+</div>
+
+<!-- LOGIN -->
+<sc-if value="{{ isLogin }}" hint-placeholder-val="{{ false }}">
+  <div style="min-height:calc(100vh - 85px);display:flex;align-items:center;justify-content:center;padding:40px 20px;box-sizing:border-box">
+    <div style="width:420px;max-width:100%;display:flex;flex-direction:column;gap:14px">
+      <img src="assets/logo.png" alt="Not a Croissant" style="height:64px;align-self:center;margin-bottom:4px">
+      <div style="font-family:'Archivo Black',sans-serif;font-size:30px;text-transform:uppercase;text-align:center;line-height:1.05">Bienvenida<br>de vuelta</div>
+      <div style="font-size:14px;color:rgba(59,10,10,.65);text-align:center;margin-bottom:8px">Entra para ordenar y seguir tus pedidos</div>
+      <input id="nac-email" type="email" placeholder="Email" style="background:#fff;border:1px solid rgba(59,10,10,.25);border-radius:14px;padding:16px;font-size:15px;font-family:'Archivo',sans-serif;color:#3B0A0A">
+      <input id="nac-pass" type="password" placeholder="Contraseña" style="background:#fff;border:1px solid rgba(59,10,10,.25);border-radius:14px;padding:16px;font-size:15px;font-family:'Archivo',sans-serif;color:#3B0A0A">
+      <sc-if value="{{ authError }}" hint-placeholder-val="{{ false }}"><div style="background:#F1E4D3;color:#B4532A;border-radius:12px;padding:12px 14px;font-size:13px;font-weight:600;text-align:center">{{ authError }}</div></sc-if>
+      <div onClick="{{ login }}" style="background:#3B0A0A;color:#F6EFE4;border-radius:999px;padding:16px;text-align:center;font-weight:700;font-size:15px;cursor:pointer" style-hover="background:#B4532A">{{ loginLabel }}</div>
+      <div style="display:flex;align-items:center;gap:12px;margin:2px 0"><div style="flex:1;height:1px;background:rgba(59,10,10,.15)"></div><span style="font-size:12px;color:rgba(59,10,10,.5)">o</span><div style="flex:1;height:1px;background:rgba(59,10,10,.15)"></div></div>
+      <div onClick="{{ login }}" style="background:#000;color:#fff;border-radius:999px;padding:15px;text-align:center;font-weight:600;font-size:14px;cursor:pointer"> Continuar con Apple</div>
+      <div onClick="{{ login }}" style="background:#fff;border:1px solid rgba(59,10,10,.25);border-radius:999px;padding:15px;text-align:center;font-weight:600;font-size:14px;cursor:pointer">G · Continuar con Google</div>
+      <div style="text-align:center;font-size:13px;color:rgba(59,10,10,.55);margin-top:4px">¿Primera vez? <span style="color:#B4532A;font-weight:700;cursor:pointer">Crear cuenta</span></div>
+    </div>
+  </div>
+</sc-if>
+
+<!-- SHOP -->
+<sc-if value="{{ isShop }}" hint-placeholder-val="{{ true }}">
+  <div style="padding:56px;max-width:1200px;margin:0 auto;box-sizing:border-box">
+    <div style="font-family:'Instrument Serif',serif;font-style:italic;font-size:18px;color:#B4532A;margin-bottom:10px">Hola, Sofi 👋 · Horneada del viernes, pedidos hasta el jueves 12h</div>
+    <h1 style="margin:0 0 40px;font-family:'Archivo Black',sans-serif;font-size:52px;line-height:1;text-transform:uppercase">La tienda</h1>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px">
+      <sc-for list="{{ products }}" as="p" hint-placeholder-count="4">
+        <div style="background:#fff;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 1px 4px rgba(59,10,10,.08)">
+          <div style="height:170px;background:repeating-linear-gradient(45deg,rgba(59,10,10,.07) 0 10px,transparent 10px 20px);display:flex;align-items:center;justify-content:center;font-size:52px">{{ p.emoji }}</div>
+          <div style="padding:18px 20px;display:flex;flex-direction:column;gap:8px;flex:1">
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:700;font-size:15.5px">{{ p.name }}</span><span style="color:#B4532A;font-weight:700">{{ p.priceLabel }}</span></div>
+            <div style="font-size:13px;line-height:1.5;color:rgba(59,10,10,.65);flex:1">{{ p.sub }}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+              <div style="display:flex;align-items:center;gap:14px;background:#F1E4D3;border-radius:999px;padding:8px 14px;font-weight:700;font-size:15px">
+                <span onClick="{{ p.dec }}" style="color:#B4532A;font-size:20px;cursor:pointer;user-select:none;line-height:1">−</span>
+                <span style="min-width:16px;text-align:center">{{ p.qty }}</span>
+                <span onClick="{{ p.inc }}" style="color:#B4532A;font-size:20px;cursor:pointer;user-select:none;line-height:1">+</span>
+              </div>
+              <span style="font-size:12.5px;color:rgba(59,10,10,.55)">{{ p.unitLabel }}</span>
+            </div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+    <sc-if value="{{ hasCart }}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;justify-content:center;margin-top:36px">
+        <div onClick="{{ goCheckout }}" style="background:#3B0A0A;color:#F6EFE4;border-radius:999px;padding:18px 44px;display:flex;gap:22px;font-weight:700;font-size:16px;cursor:pointer" style-hover="background:#B4532A"><span>Ir al checkout</span><span style="color:#E0A374">{{ totalFmt }}</span></div>
+      </div>
+    </sc-if>
+  </div>
+</sc-if>
+
+<!-- CHECKOUT -->
+<sc-if value="{{ isCheckout }}" hint-placeholder-val="{{ false }}">
+  <div style="padding:56px;max-width:1000px;margin:0 auto;box-sizing:border-box">
+    <div onClick="{{ goShop }}" style="display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:rgba(59,10,10,.6);cursor:pointer;margin-bottom:18px">← Seguir comprando</div>
+    <h1 style="margin:0 0 36px;font-family:'Archivo Black',sans-serif;font-size:52px;line-height:1;text-transform:uppercase">Checkout</h1>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start">
+      <div style="background:#fff;border-radius:20px;padding:30px;box-shadow:0 1px 4px rgba(59,10,10,.08);display:flex;flex-direction:column;gap:12px">
+        <div style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(59,10,10,.55)">Tu pedido</div>
+        <sc-for list="{{ cartLines }}" as="l" hint-placeholder-count="2">
+          <div style="display:flex;justify-content:space-between;font-size:15px"><span>{{ l.label }}</span><span style="font-weight:700">{{ l.amount }}</span></div>
+        </sc-for>
+        <div style="display:flex;justify-content:space-between;font-size:17px;font-weight:700;border-top:1px dashed rgba(59,10,10,.25);padding-top:14px"><span>Total</span><span style="color:#B4532A">{{ totalFmt }}</span></div>
+        <div style="display:flex;gap:10px;margin-top:8px">
+          <div onClick="{{ setPickup }}" style="flex:1;border-radius:14px;padding:15px;text-align:center;font-size:13.5px;font-weight:700;cursor:pointer;background:{{ pickupBg }};color:{{ pickupC }};border:1px solid rgba(59,10,10,.25)">📍 Pickup NYC<div style="font-weight:400;font-size:11.5px;opacity:.75;margin-top:2px">Vie 10 jul · 9–12h</div></div>
+          <div onClick="{{ setDelivery }}" style="flex:1;border-radius:14px;padding:15px;text-align:center;font-size:13.5px;font-weight:700;cursor:pointer;background:{{ deliveryBg }};color:{{ deliveryC }};border:1px solid rgba(59,10,10,.25)">🚗 Delivery<div style="font-weight:400;font-size:11.5px;opacity:.75;margin-top:2px">A coordinar</div></div>
+        </div>
+      </div>
+      <div style="background:#3B0A0A;color:#F6EFE4;border-radius:20px;padding:30px;display:flex;flex-direction:column;gap:10px">
+        <div style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.75">Pago</div>
+        <div onClick="{{ payApple }}" style="background:#000;color:#fff;border-radius:14px;padding:15px;text-align:center;font-weight:600;font-size:15px;cursor:pointer;border:2px solid {{ appleBorder }}"> Pay</div>
+        <div onClick="{{ payCard }}" style="border:2px solid {{ cardBorder }};border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:12px;font-size:14px;cursor:pointer;background:rgba(246,239,228,.06)"><span>💳</span><span style="flex:1;font-weight:600">Tarjeta</span><span style="font-size:12px;opacity:.6">Stripe</span></div>
+        <div onClick="{{ payZelle }}" style="border:2px solid {{ zelleBorder }};border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:12px;font-size:14px;cursor:pointer;background:rgba(246,239,228,.06)"><span style="font-weight:800;color:#C99BFF">Ⓩ</span><span style="flex:1;font-weight:600">Zelle</span><span style="font-size:12px;opacity:.6">sin comisión</span></div>
+        <sc-if value="{{ zelleSelected }}" hint-placeholder-val="{{ false }}">
+          <div style="background:rgba(246,239,228,.08);border:1px dashed rgba(246,239,228,.3);border-radius:14px;padding:14px 16px;font-size:12.5px;line-height:1.55;color:rgba(246,239,228,.85)">Envía <b>{{ totalFmt }}</b> por Zelle a <b>{{ zelleEmail }}</b>. Al confirmar el pedido te damos el código para el memo. Queda <b>pendiente</b> hasta que verifiquemos el pago (menos de 1 hora en horario de horneado).</div>
+        </sc-if>
+        <div onClick="{{ placeOrder }}" style="background:#E0A374;color:#2E0808;border-radius:999px;padding:17px;text-align:center;font-weight:700;font-size:15px;cursor:pointer;margin-top:10px" style-hover="background:#F6EFE4">{{ payLabel }}</div>
+        <div style="text-align:center;font-size:12px;color:#E0A374">⚠ Mínimo 72 horas de anticipación</div>
+      </div>
+    </div>
+  </div>
+</sc-if>
+
+<!-- CONFIRM -->
+<sc-if value="{{ isConfirm }}" hint-placeholder-val="{{ false }}">
+  <div style="min-height:calc(100vh - 85px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:40px 20px;box-sizing:border-box">
+    <div style="width:96px;height:96px;border-radius:50%;background:#3B0A0A;color:#E0A374;display:flex;align-items:center;justify-content:center;font-size:44px">✓</div>
+    <div style="font-family:'Archivo Black',sans-serif;font-size:44px;text-transform:uppercase;line-height:1.05">¡Pedido recibido!</div>
+    <div style="font-family:'Instrument Serif',serif;font-style:italic;font-size:19px;color:#B4532A">Pedido {{ lastOrderNum }} · {{ lastOrderTotal }}</div>
+    <div style="font-size:15px;line-height:1.6;color:rgba(59,10,10,.7);max-width:420px">Te confirmamos personalmente en pocas horas. Tu medialuna empieza su proceso de 72 horas — sin atajos.</div>
+    <sc-if value="{{ isZelle }}" hint-placeholder-val="{{ false }}">
+      <div style="background:#fff;border-radius:20px;padding:26px 30px;max-width:440px;width:100%;box-sizing:border-box;box-shadow:0 1px 4px rgba(59,10,10,.08);display:flex;flex-direction:column;gap:12px;text-align:left">
+        <div style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#B4532A">Ⓩ Completa tu pago por Zelle</div>
+        <div style="display:flex;justify-content:space-between;gap:12px;font-size:14.5px"><span style="color:rgba(59,10,10,.6)">Enviar a</span><b>{{ zelleEmail }}</b></div>
+        <div style="display:flex;justify-content:space-between;gap:12px;font-size:14.5px"><span style="color:rgba(59,10,10,.6)">Monto exacto</span><b>{{ lastOrderTotal }}</b></div>
+        <div style="display:flex;justify-content:space-between;gap:12px;font-size:14.5px"><span style="color:rgba(59,10,10,.6)">Memo / nota</span><b style="color:#B4532A">{{ lastOrderNum }}</b></div>
+        <sc-if value="{{ zelleNotSent }}" hint-placeholder-val="{{ true }}">
+          <input id="nac-zelle-conf" placeholder="Nº de confirmación de Zelle (opcional)" style="border:1px solid rgba(59,10,10,.25);border-radius:12px;padding:13px 14px;font-size:14px;font-family:inherit;background:#F6EFE4;color:#3B0A0A;outline:none">
+          <div onClick="{{ submitZelle }}" style="background:#3B0A0A;color:#F6EFE4;border-radius:999px;padding:14px;text-align:center;font-weight:700;font-size:14px;cursor:pointer" style-hover="background:#B4532A">Ya envié mi Zelle ✓</div>
+        </sc-if>
+        <sc-if value="{{ zelleSent }}" hint-placeholder-val="{{ false }}">
+          <div style="background:rgba(180,83,42,.1);border-radius:12px;padding:13px 16px;font-size:13.5px;line-height:1.5;color:#B4532A;font-weight:600">✓ Recibido — verificamos tu pago y te avisamos, normalmente en menos de 1 hora.</div>
+        </sc-if>
+        <div style="font-size:12px;line-height:1.5;color:rgba(59,10,10,.55)">Tu pedido queda <b>pendiente de pago</b> hasta que verifiquemos el Zelle en el banco. Pon el memo exacto para acelerar la verificación.</div>
+      </div>
+    </sc-if>
+    <div style="display:flex;gap:14px;margin-top:10px">
+      <div onClick="{{ goOrders }}" style="background:#3B0A0A;color:#F6EFE4;border-radius:999px;padding:16px 36px;font-weight:700;font-size:14.5px;cursor:pointer" style-hover="background:#B4532A">Ver estado del pedido</div>
+      <div onClick="{{ goShop }}" style="border:1px solid rgba(59,10,10,.3);border-radius:999px;padding:16px 36px;font-weight:700;font-size:14.5px;cursor:pointer;color:rgba(59,10,10,.75)" style-hover="border-color:#B4532A;color:#B4532A">Seguir comprando</div>
+    </div>
+  </div>
+</sc-if>
+
+<!-- ORDERS -->
+<sc-if value="{{ isOrders }}" hint-placeholder-val="{{ false }}">
+  <div style="padding:56px;max-width:1000px;margin:0 auto;box-sizing:border-box">
+    <h1 style="margin:0 0 36px;font-family:'Archivo Black',sans-serif;font-size:52px;line-height:1;text-transform:uppercase">Mis pedidos</h1>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <sc-for list="{{ activeOrders }}" as="o" hint-placeholder-count="1">
+        <div style="background:#3B0A0A;color:#F6EFE4;border-radius:24px;padding:30px 34px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#E0A374">Pedido {{ o.num }} · {{ o.tag }}</span><span style="font-size:13px;opacity:.7">{{ o.date }}</span></div>
+          <div style="font-weight:700;font-size:17px;margin:12px 0 20px">{{ o.desc }}</div>
+          <div style="height:6px;background:rgba(246,239,228,.2);border-radius:99px;overflow:hidden"><div style="height:100%;background:#E0A374;border-radius:99px;width:{{ o.progW }}"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-top:9px"><span style="color:{{ o.c0 }}">Recibido</span><span style="color:{{ o.c1 }}">Horneando</span><span style="color:{{ o.c2 }}">Listo</span></div>
+          <div style="font-family:'Instrument Serif',serif;font-style:italic;font-size:15px;color:#E0A374;margin-top:14px">{{ o.statusNote }}</div>
+        </div>
+      </sc-for>
+      <sc-if value="{{ noActive }}" hint-placeholder-val="{{ false }}">
+        <div style="text-align:center;padding:34px;color:rgba(59,10,10,.55);font-size:15px;background:#fff;border-radius:20px">No tienes pedidos activos. <span onClick="{{ goShop }}" style="color:#B4532A;font-weight:700;cursor:pointer">Ordena la horneada del viernes →</span></div>
+      </sc-if>
+      <div style="font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(59,10,10,.55);margin-top:10px">Anteriores</div>
+      <sc-for list="{{ pastOrders }}" as="h" hint-placeholder-count="2">
+        <div style="background:#fff;border-radius:18px;padding:20px 26px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 1px 4px rgba(59,10,10,.08)">
+          <div><div style="font-weight:700;font-size:15px">{{ h.num }} · {{ h.date }}</div><div style="font-size:13.5px;color:rgba(59,10,10,.6);margin-top:3px">{{ h.desc }} · {{ h.total }}</div></div>
+          <div onClick="{{ h.repeat }}" style="border:1px solid #B4532A;color:#B4532A;border-radius:999px;padding:10px 20px;font-size:13px;font-weight:700;cursor:pointer" style-hover="background:#B4532A;color:#fff">Repetir</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</sc-if>
+
+<!-- ACCOUNT -->
+<sc-if value="{{ isAccount }}" hint-placeholder-val="{{ false }}">
+  <div style="padding:56px;max-width:760px;margin:0 auto;box-sizing:border-box">
+    <h1 style="margin:0 0 36px;font-family:'Archivo Black',sans-serif;font-size:52px;line-height:1;text-transform:uppercase">Mi cuenta</h1>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div style="background:#fff;border-radius:20px;padding:24px 28px;display:flex;gap:18px;align-items:center;box-shadow:0 1px 4px rgba(59,10,10,.08)">
+        <div style="width:60px;height:60px;border-radius:50%;background:#F1E4D3;display:flex;align-items:center;justify-content:center;font-size:26px">👩</div>
+        <div><div style="font-weight:700;font-size:18px">Sofi Martínez</div><div style="font-size:14px;color:rgba(59,10,10,.6)">sofi@email.com</div></div>
+      </div>
+      <div style="background:#fff;border-radius:20px;box-shadow:0 1px 4px rgba(59,10,10,.08);overflow:hidden">
+        <div style="padding:18px 24px;border-bottom:1px solid rgba(59,10,10,.08);display:flex;justify-content:space-between;font-size:15px"><span style="font-weight:600">📍 Pickup favorito</span><span style="color:rgba(59,10,10,.55)">Williamsburg</span></div>
+        <div style="padding:18px 24px;border-bottom:1px solid rgba(59,10,10,.08);display:flex;justify-content:space-between;font-size:15px"><span style="font-weight:600">💳 Método de pago</span><span style="color:rgba(59,10,10,.55)">·· 4242</span></div>
+        <div style="padding:18px 24px;display:flex;justify-content:space-between;font-size:15px"><span style="font-weight:600">🔔 Avisos de horneada</span><span style="color:#B4532A;font-weight:700">Activados</span></div>
+      </div>
+      <div style="background:#F1E4D3;border-radius:20px;padding:24px 28px">
+        <div style="font-weight:700;font-size:16px">🥐 Suscripción semanal</div>
+        <div style="font-size:14px;color:rgba(59,10,10,.65);margin-top:5px;line-height:1.5">Caja recurrente en tu puerta. Próximamente — te avisamos primero.</div>
+      </div>
+      <div onClick="{{ logout }}" style="text-align:center;border:1px solid rgba(59,10,10,.25);border-radius:999px;padding:15px;font-weight:700;font-size:14px;cursor:pointer;color:rgba(59,10,10,.7)" style-hover="border-color:#B4532A;color:#B4532A">Cerrar sesión</div>
+    </div>
+  </div>
+</sc-if>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;requiereLogin&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Comportamiento&quot;},&quot;zelleEmail&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;luna@notacroissant.com&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Pago&quot;}}">
+class Component extends DCLogic {
+  state = {
+    fbUser: null,
+    authError: '',
+    loading: false,
+    view: 'shop',
+    qty: { cf: 0, cz: 0, dl: 0, jq: 0 },
+    fulfillment: 'pickup',
+    payment: 'apple',
+    lastOrder: null,
+    zelleSent: false,
+    orders: []
+  };
+
+  catalog = [
+    { id: 'cf', emoji: '🥐', name: 'Clásicas fresh', sub: 'Listas para comer al retirar. Recién horneadas.', price: 25, priceLabel: '$25', unitLabel: 'por docena', doz: true },
+    { id: 'cz', emoji: '❄️', name: 'Clásicas frozen', sub: 'Congeladas crudas: las horneas en casa cuando quieras.', price: 20, priceLabel: '$20', unitLabel: 'por docena', doz: true },
+    { id: 'dl', emoji: '🍫', name: 'Rellenas dulce de leche', sub: 'El clásico argentino. $42 la docena.', price: 4, priceLabel: '$4', unitLabel: 'por unidad', doz: false },
+    { id: 'jq', emoji: '🧀', name: 'Rellenas jamón & queso', sub: 'Saladas, para brunch. $42 la docena.', price: 4, priceLabel: '$4', unitLabel: 'por unidad', doz: false }
+  ];
+
+  statusNotes = ['Pago confirmado — entra al obrador pronto', 'En el horno · 72 horas, sin atajos 🔥', '¡Lista! Te esperamos en el pickup 📍', ''];
+
+  componentDidMount() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('nac-portal') || 'null');
+      if (saved) this.setState({ view: saved.view || 'shop', qty: saved.qty || this.state.qty, fulfillment: saved.fulfillment || 'pickup', payment: saved.payment === 'venmo' ? 'zelle' : (saved.payment || 'apple') });
+    } catch (e) {}
+    this.wireFirebase();
+  }
+
+  wireFirebase() {
+    const start = () => {
+      window.NAC.onAuth((user) => {
+        this.setState({ fbUser: user });
+        if (this._unsub) { this._unsub(); this._unsub = null; }
+        if (user) {
+          this._unsub = window.NAC.escucharPedidos(user.uid, (orders) => this.setState({ orders }));
+        } else {
+          this.setState({ orders: [] });
+        }
+      });
+    };
+    if (window.NAC) start();
+    else window.addEventListener('nac-ready', start, { once: true });
+  }
+
+  componentWillUnmount() { if (this._unsub) this._unsub(); }
+
+  persist(patch) {
+    this.setState(patch, () => {
+      const { view, qty, fulfillment, payment } = this.state;
+      localStorage.setItem('nac-portal', JSON.stringify({ view, qty, fulfillment, payment }));
+    });
+  }
+
+  fmt(n) { return '$' + n.toFixed(2); }
+  total() { return this.catalog.reduce((s, p) => s + p.price * (this.state.qty[p.id] || 0), 0); }
+
+  estadoIndex(e) { return { pendiente_pago: 0, pendiente: 0, confirmado: 0, horneando: 1, listo: 2, entregado: 3 }[e] ?? 0; }
+
+  fmtDate(ts) {
+    const d = ts && ts.toDate ? ts.toDate() : (ts ? new Date(ts) : new Date());
+    const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    return d.getDate() + ' ' + meses[d.getMonth()];
+  }
+
+  descFromItems(items) {
+    return (items || []).map(i => i.cantidad + (i.doz ? ' doz ' : '× ') + i.name.toLowerCase().replace('rellenas ', '')).join(' · ');
+  }
+
+  renderVals() {
+    const s = this.state;
+    const requiereLogin = this.props.requiereLogin ?? true;
+    const isLogin = requiereLogin && !s.fbUser;
+    const view = s.view;
+    const total = this.total();
+    const cartCount = Object.values(s.qty).reduce((a, b) => a + b, 0);
+    const active = '#B4532A', inactive = 'rgba(59,10,10,.55)';
+    const sel = '#E0A374', unsel = 'rgba(246,239,228,.2)';
+
+    const setQty = (id, d) => this.persist({ qty: { ...s.qty, [id]: Math.max(0, (s.qty[id] || 0) + d) } });
+
+    return {
+      loggedIn: !isLogin,
+      isLogin,
+      authError: s.authError,
+      loginLabel: s.loading ? 'Entrando…' : 'Entrar',
+      isShop: !isLogin && view === 'shop',
+      isCheckout: !isLogin && view === 'checkout',
+      isConfirm: !isLogin && view === 'confirm',
+      isOrders: !isLogin && view === 'orders',
+      isAccount: !isLogin && view === 'account',
+
+      login: async () => {
+        if (!window.NAC) { this.setState({ authError: 'Conectando con el servidor, probá de nuevo en un segundo.' }); return; }
+        const email = (document.getElementById('nac-email') || {}).value || '';
+        const pass = (document.getElementById('nac-pass') || {}).value || '';
+        this.setState({ loading: true, authError: '' });
+        try {
+          await window.NAC.login(email.trim(), pass);
+          this.persist({ view: 'shop' });
+        } catch (e) {
+          this.setState({ authError: 'No pudimos iniciar sesión: ' + (e.code || e.message) });
+        } finally {
+          this.setState({ loading: false });
+        }
+      },
+      logout: () => { if (window.NAC) window.NAC.logout(); },
+      goShop: () => this.persist({ view: 'shop' }),
+      goOrders: () => this.persist({ view: 'orders' }),
+      goAccount: () => this.persist({ view: 'account' }),
+      goCheckout: () => { if (total > 0) this.persist({ view: 'checkout' }); },
+
+      tabShopC: view === 'shop' ? active : inactive,
+      tabOrdersC: view === 'orders' ? active : inactive,
+      tabAccountC: view === 'account' ? active : inactive,
+
+      products: this.catalog.map(p => ({
+        ...p, qty: s.qty[p.id] || 0,
+        inc: () => setQty(p.id, 1), dec: () => setQty(p.id, -1)
+      })),
+      hasCart: cartCount > 0,
+      cartCount,
+      totalFmt: this.fmt(total),
+
+      cartLines: this.catalog.filter(p => s.qty[p.id] > 0).map(p => ({
+        label: p.emoji + ' ' + p.name + ' × ' + s.qty[p.id] + (p.doz ? ' doz' : ''),
+        amount: this.fmt(p.price * s.qty[p.id])
+      })),
+      setPickup: () => this.persist({ fulfillment: 'pickup' }),
+      setDelivery: () => this.persist({ fulfillment: 'delivery' }),
+      pickupBg: s.fulfillment === 'pickup' ? '#3B0A0A' : '#fff',
+      pickupC: s.fulfillment === 'pickup' ? '#F6EFE4' : 'rgba(59,10,10,.7)',
+      deliveryBg: s.fulfillment === 'delivery' ? '#3B0A0A' : '#fff',
+      deliveryC: s.fulfillment === 'delivery' ? '#F6EFE4' : 'rgba(59,10,10,.7)',
+
+      payApple: () => this.persist({ payment: 'apple' }),
+      payCard: () => this.persist({ payment: 'card' }),
+      payZelle: () => this.persist({ payment: 'zelle' }),
+      zelleBorder: s.payment === 'zelle' ? sel : unsel,
+      zelleSelected: s.payment === 'zelle',
+      zelleEmail: this.props.zelleEmail ?? 'pagos@notacroissant.com',
+      appleBorder: s.payment === 'apple' ? sel : 'transparent',
+      cardBorder: s.payment === 'card' ? sel : unsel,
+      payLabel: s.payment === 'zelle' ? 'Enviar pedido — pagar por Zelle' : 'Pagar ' + this.fmt(total),
+
+      placeOrder: async () => {
+        if (total <= 0 || !window.NAC) return;
+        const items = this.catalog.filter(p => s.qty[p.id] > 0).map(p => ({
+          id: p.id, name: p.name, doz: p.doz, cantidad: s.qty[p.id], precioUnitario: p.price
+        }));
+        this.setState({ loading: true });
+        try {
+          const res = await window.NAC.crearPedido(items, { pago: s.payment, entrega: s.fulfillment });
+          this.persist({
+            lastOrder: { num: res.orderNumber, total: res.total, id: res.id, pago: s.payment },
+            zelleSent: false,
+            qty: { cf: 0, cz: 0, dl: 0, jq: 0 },
+            view: 'confirm'
+          });
+        } catch (e) {
+          this.setState({ authError: 'No se pudo crear el pedido: ' + (e.code || e.message) });
+        } finally {
+          this.setState({ loading: false });
+        }
+      },
+      lastOrderNum: s.lastOrder ? s.lastOrder.num : '',
+      lastOrderTotal: s.lastOrder ? this.fmt(s.lastOrder.total) : '',
+      isZelle: !!(s.lastOrder && s.lastOrder.pago === 'zelle'),
+      zelleSent: s.zelleSent,
+      zelleNotSent: !s.zelleSent,
+      submitZelle: () => {
+        const v = ((document.getElementById('nac-zelle-conf') || {}).value || '').trim();
+        const o = s.lastOrder;
+        if (o && o.id && window.NAC && window.NAC.confirmarZelle) window.NAC.confirmarZelle(o.id, v).catch(() => {});
+        this.setState({ zelleSent: true });
+      },
+
+      activeOrders: s.orders.filter(o => this.estadoIndex(o.estado) < 3).map(o => {
+        const st = this.estadoIndex(o.estado);
+        return {
+          num: o.orderNumber, date: this.fmtDate(o.createdAt), desc: this.descFromItems(o.items),
+          total: this.fmt(o.total || 0),
+          progW: (st === 0 ? 8 : st === 1 ? 50 : 100) + '%',
+          c0: '#E0A374',
+          c1: st >= 1 ? '#E0A374' : 'rgba(246,239,228,.5)',
+          c2: st >= 2 ? '#E0A374' : 'rgba(246,239,228,.5)',
+          tag: o.estado === 'pendiente_pago' ? 'pendiente de pago' : 'activo',
+          statusNote: o.estado === 'pendiente_pago' ? 'Esperando tu Zelle — confirmamos al verificar el pago Ⓩ' : this.statusNotes[st]
+        };
+      }),
+      noActive: s.orders.filter(o => this.estadoIndex(o.estado) < 3).length === 0,
+      pastOrders: s.orders.filter(o => this.estadoIndex(o.estado) === 3).map(o => ({
+        num: o.orderNumber, date: this.fmtDate(o.createdAt), desc: this.descFromItems(o.items),
+        total: this.fmt(o.total || 0),
+        repeat: () => {
+          const q = { cf: 0, cz: 0, dl: 0, jq: 0 };
+          (o.items || []).forEach(i => { if (q[i.id] != null) q[i.id] = i.cantidad; });
+          this.persist({ qty: q, view: 'checkout' });
+        }
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

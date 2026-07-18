@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Archivo+Black&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6EFE4;font-family:'Archivo',sans-serif;color:#3B0A0A}
+a{color:#3B0A0A;text-decoration:none}a:hover{color:#B4532A}
+input:focus{outline:2px solid #B4532A}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-portal.js"></script>
+<script src="firebase-admin-api.js"></script>
+</helmet>
+
+<!-- LOGIN -->
+<sc-if value="{{ isLogin }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="Login admin" style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#2E0808;padding:24px;box-sizing:border-box">
+    <div style="background:#3B0A0A;color:#F6EFE4;border-radius:24px;padding:40px 36px;width:100%;max-width:400px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px">
+      <img src="assets/logo.png" alt="Not a Croissant™" style="height:52px;align-self:flex-start;margin-left:-6px">
+      <div style="font-family:'Archivo Black',sans-serif;font-size:30px;text-transform:uppercase;line-height:1.05">Panel de<br>administración</div>
+      <div style="font-size:13.5px;color:rgba(246,239,228,.65)">Solo cuentas con permiso de administrador.</div>
+      <input id="adm-email" type="email" placeholder="Email" style="border:none;border-radius:12px;padding:15px 16px;font-size:15px;font-family:inherit;background:#F6EFE4;color:#3B0A0A">
+      <input id="adm-pass" type="password" placeholder="Contraseña" style="border:none;border-radius:12px;padding:15px 16px;font-size:15px;font-family:inherit;background:#F6EFE4;color:#3B0A0A">
+      <sc-if value="{{ hasError }}" hint-placeholder-val="{{ false }}">
+        <div style="font-size:13px;color:#E0A374;background:rgba(224,163,116,.12);border-radius:10px;padding:10px 14px">{{ authError }}</div>
+      </sc-if>
+      <div onClick="{{ login }}" style="background:#E0A374;color:#2E0808;border-radius:999px;padding:16px;text-align:center;font-weight:700;font-size:15px;cursor:pointer" style-hover="background:#F6EFE4">{{ loginLabel }}</div>
+    </div>
+  </div>
+</sc-if>
+
+<!-- SIN PERMISOS -->
+<sc-if value="{{ notAdmin }}" hint-placeholder-val="{{ false }}">
+  <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px;box-sizing:border-box">
+    <div style="font-size:44px">🔒</div>
+    <div style="font-family:'Archivo Black',sans-serif;font-size:30px;text-transform:uppercase">Sin permisos de admin</div>
+    <div style="font-size:14.5px;color:rgba(59,10,10,.65);max-width:380px;line-height:1.6">Esta cuenta ({{ userEmail }}) no está en la lista de administradores. Pide acceso o entra con otra cuenta.</div>
+    <div onClick="{{ logout }}" style="background:#3B0A0A;color:#F6EFE4;border-radius:999px;padding:14px 32px;font-weight:700;font-size:14px;cursor:pointer" style-hover="background:#B4532A">Salir</div>
+  </div>
+</sc-if>
+
+<!-- APP -->
+<sc-if value="{{ isApp }}" hint-placeholder-val="{{ true }}">
+  <div data-screen-label="Header admin" style="position:sticky;top:0;z-index:50;background:#2E0808;color:#F6EFE4;padding:12px clamp(16px,4vw,40px);display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+    <img src="assets/logo.png" alt="Not a Croissant™" style="height:44px;margin:-6px 0;filter:brightness(10)">
+    <span style="font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#E0A374;border:1px solid rgba(224,163,116,.5);border-radius:999px;padding:5px 12px">Admin</span>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:260px">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+        <div onClick="{{ t.go }}" style="padding:10px 16px;border-radius:999px;font-size:13.5px;font-weight:600;cursor:pointer;background:{{ t.bg }};color:{{ t.c }}" style-hover="background:rgba(246,239,228,.15)">{{ t.label }}</div>
+      </sc-for>
+    </div>
+    <div onClick="{{ logout }}" style="font-size:13px;font-weight:600;color:rgba(246,239,228,.6);cursor:pointer" style-hover="color:#E0A374">Salir →</div>
+  </div>
+
+  <!-- RESUMEN -->
+  <sc-if value="{{ isResumen }}" hint-placeholder-val="{{ true }}">
+    <div data-screen-label="Resumen" style="padding:clamp(20px,4vw,48px);max-width:1100px;margin:0 auto;box-sizing:border-box;display:flex;flex-direction:column;gap:28px">
+      <h1 style="margin:0;font-family:'Archivo Black',sans-serif;font-size:clamp(30px,5vw,44px);line-height:1;text-transform:uppercase">Resumen</h1>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px">
+        <sc-for list="{{ stats }}" as="st" hint-placeholder-count="4">
+          <div style="background:{{ st.bg }};color:{{ st.c }};border-radius:20px;padding:22px 24px">
+            <div style="font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.65">{{ st.label }}</div>
+            <div style="font-family:'Archivo Black',sans-serif;font-size:34px;margin-top:8px">{{ st.value }}</div>
+            <div style="font-size:12.5px;opacity:.7;margin-top:4px">{{ st.sub }}</div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start">
+        <div style="background:#fff;border-radius:20px;padding:24px 28px;box-shadow:0 1px 4px rgba(59,10,10,.08)">
+          <div style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(59,10,10,.55);margin-bottom:16px">Productos más pedidos</div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <sc-for list="{{ topProductos }}" as="p" hint-placeholder-count="4">
+              <div style="display:flex;align-items:center;gap:12px;font-size:14px">
+                <span style="width:24px">{{ p.emoji }}</span>
+                <span style="flex:1;font-weight:600">{{ p.name }}</span>
+                <div style="flex:2;height:8px;background:rgba(59,10,10,.08);border-radius:99px;overflow:hidden"><div style="height:100%;background:#B4532A;border-radius:99px;width:{{ p.barW }}"></div></div>
+                <b style="min-width:34px;text-align:right">{{ p.qty }}</b>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="background:#3B0A0A;color:#F6EFE4;border-radius:20px;padding:24px 28px">
+          <div style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.7;margin-bottom:16px">Ventas · últimos 7 días</div>
+          <div style="display:flex;align-items:flex-end;gap:8px;height:110px">
+            <sc-for list="{{ dias7 }}" as="d" hint-placeholder-count="7">
+              <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end">
+                <div style="font-size:10.5px;color:#E0A374;font-weight:700">{{ d.amt }}</div>
+                <div style="width:100%;background:#E0A374;border-radius:6px 6px 0 0;height:{{ d.h }}"></div>
+                <div style="font-size:10.5px;opacity:.6">{{ d.label }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- PEDIDOS -->
+  <sc-if value="{{ isPedidos }}" hint-placeholder-val="{{ false }}">
+    <div data-screen-label="Pedidos" style="padding:clamp(20px,4vw,48px);max-width:1100px;margin:0 auto;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+      <h1 style="margin:0;font-family:'Archivo Black',sans-serif;font-size:clamp(30px,5vw,44px);line-height:1;text-transform:uppercase">Pedidos</h1>
+      <sc-if value="{{ hayZellePend }}" hint-placeholder-val="{{ false }}">
+        <div onClick="{{ verZellePend }}" style="background:#3B0A0A;color:#F6EFE4;border-radius:16px;padding:16px 22px;display:flex;align-items:center;gap:12px;font-size:14px;cursor:pointer" style-hover="background:#B4532A"><span style="font-weight:800;color:#C99BFF">Ⓩ</span><b>{{ zellePendCount }} pago(s) Zelle por verificar</b><span style="opacity:.7">— revisa tu banco y márcalos aquí →</span></div>
+      </sc-if>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <sc-for list="{{ filtros }}" as="f" hint-placeholder-count="5">
+          <div onClick="{{ f.go }}" style="padding:9px 16px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;background:{{ f.bg }};color:{{ f.c }};border:1px solid rgba(59,10,10,.2)">{{ f.label }}</div>
+        </sc-for>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <sc-for list="{{ pedidos }}" as="o" hint-placeholder-count="3">
+          <div style="background:#fff;border-radius:20px;padding:22px 26px;box-shadow:0 1px 4px rgba(59,10,10,.08);display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+              <b style="font-size:15.5px">{{ o.num }}</b>
+              <span style="font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:5px 12px;background:{{ o.badgeBg }};color:{{ o.badgeC }}">{{ o.estadoLabel }}</span>
+              <span style="font-size:13px;color:rgba(59,10,10,.55)">{{ o.date }} · {{ o.email }}</span>
+              <span style="margin-left:auto;font-weight:700;font-size:16px;color:#B4532A">{{ o.total }}</span>
+            </div>
+            <div style="font-size:14px;color:rgba(59,10,10,.75)">{{ o.desc }}</div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:rgba(59,10,10,.6)"><span>{{ o.entregaLabel }}</span><span>·</span><span>{{ o.pagoLabel }}</span></div>
+            <sc-if value="{{ o.esZellePend }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:rgba(201,155,255,.12);border:1px dashed rgba(59,10,10,.25);border-radius:12px;padding:12px 16px;font-size:13.5px">
+                <span style="font-weight:800;color:#8A4DBF">Ⓩ</span><span style="flex:1;min-width:180px">Confirmación del cliente: <b>{{ o.zelleConf }}</b></span>
+                <div onClick="{{ o.verificar }}" style="background:#3B0A0A;color:#F6EFE4;border-radius:999px;padding:10px 20px;font-size:13px;font-weight:700;cursor:pointer" style-hover="background:#B4532A">✓ Pago verificado</div>
+              </div>
+            </sc-if>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <sc-for list="{{ o.chips }}" as="ch" hint-placeholder-count="4">
+                <div onClick="{{ ch.go }}" style="padding:8px 15px;border-radius:999px;font-size:12.5px;font-weight:700;cursor:pointer;background:{{ ch.bg }};color:{{ ch.c }};border:1px solid rgba(59,10,10,.2)">{{ ch.label }}</div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-for>
+        <sc-if value="{{ sinPedidos }}" hint-placeholder-val="{{ false }}">
+          <div style="text-align:center;padding:36px;color:rgba(59,10,10,.5);font-size:14.5px;background:#fff;border-radius:20px">No hay pedidos con este filtro.</div>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- CLIENTES -->
+  <sc-if value="{{ isClientes }}" hint-placeholder-val="{{ false }}">
+    <div data-screen-label="Clientes" style="padding:clamp(20px,4vw,48px);max-width:1100px;margin:0 auto;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+      <h1 style="margin:0;font-family:'Archivo Black',sans-serif;font-size:clamp(30px,5vw,44px);line-height:1;text-transform:uppercase">Clientes</h1>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px">
+        <sc-for list="{{ clientes }}" as="c" hint-placeholder-count="3">
+          <div style="background:#fff;border-radius:20px;padding:22px 26px;box-shadow:0 1px 4px rgba(59,10,10,.08);display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:44px;height:44px;border-radius:50%;background:#F1E4D3;display:flex;align-items:center;justify-content:center;font-weight:800;color:#B4532A">{{ c.inicial }}</div>
+              <div style="min-width:0"><div style="font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ c.email }}</div><div style="font-size:12.5px;color:rgba(59,10,10,.55)">Último acceso: {{ c.lastLogin }}</div></div>
+            </div>
+            <div style="display:flex;gap:18px;font-size:13.5px;border-top:1px dashed rgba(59,10,10,.15);padding-top:12px">
+              <span><b style="font-size:16px">{{ c.numPedidos }}</b> pedidos</span>
+              <span><b style="font-size:16px;color:#B4532A">{{ c.gastado }}</b> gastado</span>
+            </div>
+            <div style="font-size:12.5px;color:rgba(59,10,10,.55)">Último pedido: {{ c.ultimoPedido }}</div>
+          </div>
+        </sc-for>
+      </div>
+      <sc-if value="{{ sinClientes }}" hint-placeholder-val="{{ false }}">
+        <div style="text-align:center;padding:36px;color:rgba(59,10,10,.5);font-size:14.5px;background:#fff;border-radius:20px">Aún no hay clientes registrados. Aparecen automáticamente cuando inician sesión en el portal.</div>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <!-- CATALOGO -->
+  <sc-if value="{{ isCatalogo }}" hint-placeholder-val="{{ false }}">
+    <div data-screen-label="Catálogo" style="padding:clamp(20px,4vw,48px);max-width:1100px;margin:0 auto;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+      <h1 style="margin:0;font-family:'Archivo Black',sans-serif;font-size:clamp(30px,5vw,44px);line-height:1;text-transform:uppercase">Catálogo</h1>
+      <div style="font-size:13.5px;color:rgba(59,10,10,.6);max-width:560px;line-height:1.6">Los cambios se guardan en Firebase. Recuerda actualizar también el catálogo de la Cloud Function si cambias precios en producción.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px">
+        <sc-for list="{{ productos }}" as="p" hint-placeholder-count="4">
+          <div style="background:#fff;border-radius:20px;padding:22px 26px;box-shadow:0 1px 4px rgba(59,10,10,.08);display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;gap:10px"><span style="font-size:26px">{{ p.emoji }}</span><b style="font-size:15.5px;flex:1">{{ p.name }}</b></div>
+            <div style="font-size:12.5px;color:rgba(59,10,10,.55)">{{ p.unitLabel }}</div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span style="font-weight:700">$</span>
+              <input id="{{ p.inputId }}" type="number" defaultValue="{{ p.price }}" style="flex:1;min-width:0;border:1px solid rgba(59,10,10,.25);border-radius:10px;padding:11px 12px;font-size:15px;font-family:inherit;background:#F6EFE4;color:#3B0A0A">
+            </div>
+            <div onClick="{{ p.toggle }}" style="display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;cursor:pointer;color:{{ p.dispC }}"><span>{{ p.dispIcon }}</span>{{ p.dispLabel }}</div>
+            <div onClick="{{ p.guardar }}" style="background:#3B0A0A;color:#F6EFE4;border-radius:999px;padding:12px;text-align:center;font-weight:700;font-size:13px;cursor:pointer" style-hover="background:#B4532A">{{ p.saveLabel }}</div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- CALENDARIO -->
+  <sc-if value="{{ isCalendario }}" hint-placeholder-val="{{ false }}">
+    <div data-screen-label="Calendario" style="padding:clamp(20px,4vw,48px);max-width:1100px;margin:0 auto;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+        <h1 style="margin:0;font-family:'Archivo Black',sans-serif;font-size:clamp(30px,5vw,44px);line-height:1;text-transform:uppercase;flex:1">Próximos 7 días</h1>
+        <div onClick="{{ descargarIcs }}" style="background:#3B0A0A;color:#F6EFE4;border-radius:999px;padding:13px 24px;font-size:13.5px;font-weight:700;cursor:pointer" style-hover="background:#B4532A">📅 Exportar a calendario (.ics)</div>
+      </div>
+      <div style="font-size:13.5px;color:rgba(59,10,10,.6);max-width:600px;line-height:1.6">Cada pedido aparece en su fecha estimada de entrega (creación + 72 h de obrador). El archivo .ics se importa en Google Calendar, Apple Calendar u Outlook.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
+        <sc-for list="{{ dias }}" as="d" hint-placeholder-count="7">
+          <div style="background:{{ d.bg }};border-radius:18px;padding:16px;min-height:150px;display:flex;flex-direction:column;gap:10px;border:1px solid rgba(59,10,10,.1)">
+            <div><div style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:{{ d.headC }}">{{ d.diaSemana }}</div><div style="font-family:'Archivo Black',sans-serif;font-size:22px;color:{{ d.numC }}">{{ d.diaNum }}</div></div>
+            <sc-for list="{{ d.items }}" as="ev" hint-placeholder-count="1">
+              <div style="background:#fff;border-radius:10px;padding:9px 11px;font-size:11.5px;line-height:1.4;box-shadow:0 1px 3px rgba(59,10,10,.1)"><b>{{ ev.icon }} {{ ev.num }}</b><div style="color:rgba(59,10,10,.6);margin-top:2px">{{ ev.desc }}</div></div>
+            </sc-for>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = {
+    fbUser: null, adminOk: null, authError: '', loading: false,
+    view: 'resumen', filtro: 'todos',
+    orders: [], clientes: [], catalogo: {}, disp: {}, saved: {}
+  };
+
+  catalogBase = [
+    { id: 'cf', emoji: '🥐', name: 'Clásicas fresh', price: 25, unitLabel: 'por docena' },
+    { id: 'cz', emoji: '❄️', name: 'Clásicas frozen', price: 20, unitLabel: 'por docena' },
+    { id: 'dl', emoji: '🍫', name: 'Rellenas dulce de leche', price: 4, unitLabel: 'por unidad' },
+    { id: 'jq', emoji: '🧀', name: 'Rellenas jamón & queso', price: 4, unitLabel: 'por unidad' }
+  ];
+
+  estadosDef = [
+    { id: 'pendiente_pago', label: 'Pendiente de pago', bg: 'rgba(201,155,255,.25)', c: '#6A3D99' },
+    { id: 'pendiente', label: 'En cola', bg: 'rgba(224,163,116,.3)', c: '#8A4A1E' },
+    { id: 'horneando', label: 'Horneando', bg: 'rgba(180,83,42,.15)', c: '#B4532A' },
+    { id: 'listo', label: 'Listo', bg: 'rgba(90,125,70,.18)', c: '#4A6B38' },
+    { id: 'entregado', label: 'Entregado', bg: 'rgba(59,10,10,.1)', c: 'rgba(59,10,10,.6)' }
+  ];
+
+  componentDidMount() {
+    const start = () => {
+      window.NACAdmin.onAuth(async (user) => {
+        this.setState({ fbUser: user, adminOk: null });
+        if (this._subs) { this._subs.forEach(u => u()); this._subs = null; }
+        if (!user) { this.setState({ orders: [], clientes: [], adminOk: null }); return; }
+        const ok = await window.NACAdmin.esAdmin(user.uid);
+        this.setState({ adminOk: ok });
+        if (ok) {
+          this._subs = [
+            window.NACAdmin.escucharTodosPedidos(orders => this.setState({ orders })),
+            window.NACAdmin.escucharClientes(clientes => this.setState({ clientes })),
+            window.NACAdmin.escucharCatalogo(catalogo => this.setState({ catalogo }))
+          ];
+        }
+      });
+    };
+    if (window.NACAdmin) start();
+    else window.addEventListener('nac-admin-ready', start, { once: true });
+  }
+  componentWillUnmount() { if (this._subs) this._subs.forEach(u => u()); }
+
+  fmt(n) { return '$' + (n || 0).toFixed(2); }
+  fmtDate(ts) {
+    const d = ts && ts.toDate ? ts.toDate() : (ts ? new Date(ts) : null);
+    if (!d) return '—';
+    const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+    return d.getDate() + ' ' + meses[d.getMonth()];
+  }
+  toDate(ts) { return ts && ts.toDate ? ts.toDate() : (ts ? new Date(ts) : new Date()); }
+  descFromItems(items) {
+    return (items || []).map(i => i.cantidad + (i.doz ? ' doz ' : '× ') + (i.name || i.id).toLowerCase().replace('rellenas ', '')).join(' · ');
+  }
+  readyDate(o) { const d = this.toDate(o.createdAt); return new Date(d.getTime() + 72 * 3600 * 1000); }
+
+  renderVals() {
+    const s = this.state;
+    const isLogin = !s.fbUser;
+    const notAdmin = !!s.fbUser && s.adminOk === false;
+    const isApp = !!s.fbUser && s.adminOk === true;
+    const emailByUid = {};
+    s.clientes.forEach(c => { emailByUid[c.uid] = c.email; });
+
+    const activos = s.orders.filter(o => o.estado !== 'entregado');
+    const zellePend = s.orders.filter(o => o.estado === 'pendiente_pago');
+    const ventas = s.orders.filter(o => o.estado !== 'pendiente_pago').reduce((a, o) => a + (o.total || 0), 0);
+
+    const qtyPorProd = {};
+    s.orders.forEach(o => (o.items || []).forEach(i => { qtyPorProd[i.id] = (qtyPorProd[i.id] || 0) + (i.cantidad || 0); }));
+    const maxQty = Math.max(1, ...Object.values(qtyPorProd));
+
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const dias7 = []; let maxDia = 1;
+    for (let i = 6; i >= 0; i--) {
+      const d0 = new Date(hoy.getTime() - i * 86400000);
+      const amt = s.orders.filter(o => { const d = this.toDate(o.createdAt); return d >= d0 && d < new Date(d0.getTime() + 86400000); }).reduce((a, o) => a + (o.total || 0), 0);
+      maxDia = Math.max(maxDia, amt);
+      dias7.push({ d0, amt });
+    }
+    const semana = ['dom','lun','mar','mié','jue','vie','sáb'];
+
+    const filtroDefs = [{ id: 'todos', label: 'Todos' }].concat(this.estadosDef.map(e => ({ id: e.id, label: e.label })));
+    const pedidosFiltrados = s.orders.filter(o => s.filtro === 'todos' || o.estado === s.filtro);
+
+    const gastoPorUid = {}, pedPorUid = {}, ultimoPorUid = {};
+    s.orders.forEach(o => {
+      gastoPorUid[o.uid] = (gastoPorUid[o.uid] || 0) + (o.total || 0);
+      pedPorUid[o.uid] = (pedPorUid[o.uid] || 0) + 1;
+      if (!ultimoPorUid[o.uid]) ultimoPorUid[o.uid] = o;
+    });
+
+    const proxDias = [];
+    for (let i = 0; i < 7; i++) {
+      const d0 = new Date(hoy.getTime() + i * 86400000);
+      const d1 = new Date(d0.getTime() + 86400000);
+      const items = activos.filter(o => { const r = this.readyDate(o); return r >= d0 && r < d1; }).map(o => ({
+        icon: (o.entrega === 'delivery' || (o.entrega && o.entrega.tipo === 'delivery')) ? '🚗' : '📍',
+        num: o.orderNumber, desc: this.descFromItems(o.items),
+        o
+      }));
+      proxDias.push({ d0, items });
+    }
+
+    return {
+      isLogin, notAdmin, isApp,
+      hasError: !!s.authError, authError: s.authError,
+      loginLabel: s.loading ? 'Entrando…' : (s.fbUser && s.adminOk === null ? 'Comprobando permisos…' : 'Entrar'),
+      userEmail: s.fbUser ? s.fbUser.email : '',
+      login: async () => {
+        const email = (document.getElementById('adm-email') || {}).value || '';
+        const pass = (document.getElementById('adm-pass') || {}).value || '';
+        if (!window.NACAdmin) { this.setState({ authError: 'Conectando con el servidor, prueba de nuevo.' }); return; }
+        this.setState({ loading: true, authError: '' });
+        try { await window.NACAdmin.login(email, pass); }
+        catch (e) { this.setState({ authError: 'No se pudo entrar: ' + (e.code || e.message) }); }
+        finally { this.setState({ loading: false }); }
+      },
+      logout: () => window.NACAdmin && window.NACAdmin.logout(),
+
+      tabs: [
+        { id: 'resumen', label: '📊 Resumen' }, { id: 'pedidos', label: '📦 Pedidos' },
+        { id: 'clientes', label: '👥 Clientes' }, { id: 'catalogo', label: '🥐 Catálogo' },
+        { id: 'calendario', label: '📅 Calendario' }
+      ].map(t => ({
+        ...t, go: () => this.setState({ view: t.id }),
+        bg: s.view === t.id ? '#E0A374' : 'transparent',
+        c: s.view === t.id ? '#2E0808' : 'rgba(246,239,228,.8)'
+      })),
+      isResumen: s.view === 'resumen', isPedidos: s.view === 'pedidos',
+      isClientes: s.view === 'clientes', isCatalogo: s.view === 'catalogo', isCalendario: s.view === 'calendario',
+
+      stats: [
+        { label: 'Ventas', value: this.fmt(ventas), sub: 'pagos verificados', bg: '#3B0A0A', c: '#F6EFE4' },
+        { label: 'Pedidos', value: String(s.orders.length), sub: activos.length + ' activos', bg: '#fff', c: '#3B0A0A' },
+        { label: 'Zelle por verificar', value: String(zellePend.length), sub: 'pendientes de pago', bg: zellePend.length ? '#E0A374' : '#fff', c: zellePend.length ? '#2E0808' : '#3B0A0A' },
+        { label: 'Clientes', value: String(s.clientes.length), sub: 'cuentas registradas', bg: '#fff', c: '#3B0A0A' }
+      ],
+      topProductos: this.catalogBase.map(p => ({
+        emoji: p.emoji, name: p.name, qty: qtyPorProd[p.id] || 0,
+        barW: Math.round(((qtyPorProd[p.id] || 0) / maxQty) * 100) + '%'
+      })).sort((a, b) => b.qty - a.qty),
+      dias7: dias7.map(d => ({
+        label: semana[d.d0.getDay()], amt: d.amt ? '$' + Math.round(d.amt) : '',
+        h: Math.max(4, Math.round((d.amt / maxDia) * 70)) + 'px'
+      })),
+
+      hayZellePend: zellePend.length > 0, zellePendCount: zellePend.length,
+      verZellePend: () => this.setState({ view: 'pedidos', filtro: 'pendiente_pago' }),
+      filtros: filtroDefs.map(f => ({
+        label: f.label + (f.id === 'todos' ? ' (' + s.orders.length + ')' : ''),
+        go: () => this.setState({ filtro: f.id }),
+        bg: s.filtro === f.id ? '#3B0A0A' : 'transparent',
+        c: s.filtro === f.id ? '#F6EFE4' : 'rgba(59,10,10,.7)'
+      })),
+      sinPedidos: pedidosFiltrados.length === 0,
+      pedidos: pedidosFiltrados.map(o => {
+        const def = this.estadosDef.find(e => e.id === o.estado) || this.estadosDef[1];
+        return {
+          num: o.orderNumber, date: this.fmtDate(o.createdAt),
+          email: emailByUid[o.uid] || (o.uid || '').slice(0, 8) + '…',
+          total: this.fmt(o.total), desc: this.descFromItems(o.items),
+          estadoLabel: def.label, badgeBg: def.bg, badgeC: def.c,
+          entregaLabel: (o.entrega === 'delivery' || (o.entrega && o.entrega.tipo === 'delivery')) ? '🚗 Delivery' : '📍 Pickup NYC',
+          pagoLabel: o.pago === 'zelle' ? 'Ⓩ Zelle' + (o.pagoVerificado ? ' · verificado ✓' : '') : o.pago === 'card' ? '💳 Tarjeta' : ' Pay',
+          esZellePend: o.estado === 'pendiente_pago',
+          zelleConf: o.zelleConfirmacion || 'sin registrar aún',
+          verificar: () => window.NACAdmin.verificarPago(o.id).catch(e => this.setState({ authError: e.message })),
+          chips: this.estadosDef.filter(e => e.id !== 'pendiente_pago').map(e => ({
+            label: e.label, go: () => window.NACAdmin.actualizarEstado(o.id, e.id).catch(() => {}),
+            bg: o.estado === e.id ? '#3B0A0A' : 'transparent',
+            c: o.estado === e.id ? '#F6EFE4' : 'rgba(59,10,10,.65)'
+          }))
+        };
+      }),
+
+      sinClientes: s.clientes.length === 0,
+      clientes: s.clientes.map(c => ({
+        email: c.email || c.uid, inicial: (c.email || '?')[0].toUpperCase(),
+        lastLogin: this.fmtDate(c.lastLogin),
+        numPedidos: pedPorUid[c.uid] || 0, gastado: this.fmt(gastoPorUid[c.uid] || 0),
+        ultimoPedido: ultimoPorUid[c.uid] ? ultimoPorUid[c.uid].orderNumber + ' · ' + this.fmtDate(ultimoPorUid[c.uid].createdAt) : '—'
+      })).sort((a, b) => b.numPedidos - a.numPedidos),
+
+      productos: this.catalogBase.map(p => {
+        const fs = s.catalogo[p.id] || {};
+        const disponible = fs.disponible !== false;
+        return {
+          emoji: p.emoji, name: fs.name || p.name, unitLabel: p.unitLabel,
+          price: fs.price != null ? fs.price : p.price, inputId: 'cat-p-' + p.id,
+          dispLabel: disponible ? 'Disponible en el portal' : 'Oculto — agotado',
+          dispIcon: disponible ? '🟢' : '⚪', dispC: disponible ? '#4A6B38' : 'rgba(59,10,10,.5)',
+          toggle: () => window.NACAdmin.guardarProducto(p.id, { disponible: !disponible }).catch(() => {}),
+          saveLabel: s.saved[p.id] ? 'Guardado ✓' : 'Guardar precio',
+          guardar: () => {
+            const v = parseFloat((document.getElementById('cat-p-' + p.id) || {}).value);
+            if (isNaN(v) || v <= 0) return;
+            window.NACAdmin.guardarProducto(p.id, { price: v, name: fs.name || p.name })
+              .then(() => {
+                this.setState({ saved: { ...this.state.saved, [p.id]: true } });
+                setTimeout(() => this.setState({ saved: { ...this.state.saved, [p.id]: false } }), 2000);
+              }).catch(() => {});
+          }
+        };
+      }),
+
+      dias: proxDias.map((d, i) => ({
+        diaSemana: i === 0 ? 'Hoy' : semana[d.d0.getDay()],
+        diaNum: String(d.d0.getDate()),
+        bg: d.items.length ? '#fff' : 'rgba(255,255,255,.45)',
+        headC: d.items.length ? '#B4532A' : 'rgba(59,10,10,.4)',
+        numC: d.items.length ? '#3B0A0A' : 'rgba(59,10,10,.35)',
+        items: d.items
+      })),
+      descargarIcs: () => {
+        const pad = n => String(n).padStart(2, '0');
+        const fmtIcs = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00';
+        const evs = activos.map(o => {
+          const r = this.readyDate(o);
+          const tipo = (o.entrega === 'delivery' || (o.entrega && o.entrega.tipo === 'delivery')) ? 'Delivery' : 'Pickup';
+          return ['BEGIN:VEVENT', 'UID:' + o.id + '@notacroissant', 'DTSTART:' + fmtIcs(r),
+            'DTEND:' + fmtIcs(new Date(r.getTime() + 3600000)),
+            'SUMMARY:' + tipo + ' ' + o.orderNumber + ' — ' + this.fmt(o.total),
+            'DESCRIPTION:' + this.descFromItems(o.items).replace(/,/g, '\\,'), 'END:VEVENT'].join('\r\n');
+        });
+        const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//NotACroissant//Admin//ES', evs.join('\r\n'), 'END:VCALENDAR'].join('\r\n');
+        const a = document.createElement('a');
+        a.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+        a.download = 'not-a-croissant-entregas.ics';
+        a.click();
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>
